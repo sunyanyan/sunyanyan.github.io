@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从一次零步误判到四次无模型回放，用应用 A 的真机记录讲清 mobile-harness 如何识别页面、验证操作和复用路径。">
+  <title>mobile-harness · 让 Agent 可靠地操作手机</title>
+  <style id="html-artifacts-components">
+/* HTML Artifacts component foundation
+ * Inline this file into the final artifact. Override tokens on .ha-root.
+ * Components own geometry and interaction states, not the artifact's identity.
+ */
+
+.ha-root {
+  --ha-canvas: #f6f3ec;
+  --ha-surface: #fffdf8;
+  --ha-ink: #24231f;
+  --ha-muted: #666159;
+  --ha-rule: color-mix(in srgb, var(--ha-ink) 18%, transparent);
+  --ha-rule-strong: color-mix(in srgb, var(--ha-ink) 34%, transparent);
+  --ha-accent: #a34124;
+  --ha-accent-soft: #f5e2da;
+  --ha-positive: #176d69;
+  --ha-positive-soft: #dceceb;
+  --ha-negative: #8c3a28;
+  --ha-negative-soft: #f3ddd5;
+  --ha-focus: #0069d9;
+  --ha-radius: 0.5rem;
+  --ha-page-max: 72rem;
+  --ha-gutter: clamp(1rem, 3vw, 2rem);
+  --ha-section-gap: clamp(2.75rem, 7vw, 6rem);
+  --ha-rail: minmax(10rem, 0.55fr);
+  --ha-content: minmax(0, 2fr);
+  color: var(--ha-ink);
+  background: var(--ha-canvas);
+}
+
+.ha-root,
+.ha-root *,
+.ha-root *::before,
+.ha-root *::after {
+  box-sizing: border-box;
+}
+
+.ha-root img,
+.ha-root svg,
+.ha-root canvas {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.ha-root button,
+.ha-root input,
+.ha-root output,
+.ha-root select,
+.ha-root textarea {
+  font: inherit;
+}
+
+.ha-root :focus-visible {
+  outline: 3px solid var(--ha-focus);
+  outline-offset: 3px;
+}
+
+.ha-shell {
+  inline-size: min(calc(100% - 2 * var(--ha-gutter)), var(--ha-page-max));
+  margin-inline: auto;
+}
+
+.ha-section-grid {
+  display: grid;
+  grid-template-columns: var(--ha-rail) var(--ha-content);
+  column-gap: clamp(2rem, 6vw, 5.5rem);
+  row-gap: 1.75rem;
+  align-items: start;
+}
+
+.ha-section-grid > * {
+  min-inline-size: 0;
+}
+
+.ha-section-rail {
+  grid-column: 1;
+}
+
+.ha-section-main {
+  grid-column: 2;
+}
+
+.ha-breakout {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.ha-prose {
+  max-inline-size: 70ch;
+}
+
+.ha-stack > * {
+  margin-block: 0;
+}
+
+.ha-stack > * + * {
+  margin-block-start: var(--ha-stack-gap, 1rem);
+}
+
+.ha-figure {
+  container: ha-figure / inline-size;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.ha-figure-frame {
+  overflow: hidden;
+  background: var(--ha-surface);
+  border: 1px solid var(--ha-rule-strong);
+  border-radius: var(--ha-radius);
+}
+
+.ha-figure-frame[data-treatment="inline"] {
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.ha-figure-frame[data-treatment="inline"] .ha-figure-header {
+  padding-inline: 0;
+  border-top: 1px solid var(--ha-rule-strong);
+}
+
+.ha-figure-frame[data-treatment="inline"] .ha-stepper-region {
+  padding-inline: 0;
+}
+
+.ha-figure-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.62fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: end;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--ha-rule);
+}
+
+.ha-figure-header > * {
+  min-inline-size: 0;
+}
+
+.ha-figure-title {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.ha-figure-summary {
+  max-inline-size: 62ch;
+  margin: 0.5rem 0 0;
+  color: var(--ha-muted);
+  text-wrap: pretty;
+}
+
+.ha-control {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ha-control-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.625rem;
+  color: var(--ha-muted);
+  font-size: 0.8125rem;
+}
+
+.ha-control-output {
+  color: var(--ha-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ha-range {
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  accent-color: var(--ha-accent);
+  cursor: pointer;
+}
+
+.ha-button {
+  min-block-size: 2.25rem;
+  padding: 0.45rem 0.75rem;
+  color: var(--ha-ink);
+  background: var(--ha-surface);
+  border: 1px solid var(--ha-rule-strong);
+  border-radius: calc(var(--ha-radius) * 0.65);
+  cursor: pointer;
+}
+
+.ha-button:hover {
+  background: color-mix(in srgb, var(--ha-accent) 7%, var(--ha-surface));
+}
+
+.ha-control-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.25rem;
+  color: var(--ha-muted);
+  font-size: 0.75rem;
+}
+
+.ha-stepper-region {
+  container: ha-stepper / inline-size;
+  min-inline-size: 0;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.ha-stepper {
+  --ha-node-size: 2.25rem;
+  --ha-connector-gap: 0.5rem;
+  --ha-connector-height: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(var(--ha-step-count), minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ha-stepper > .ha-step {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--ha-node-size) auto auto auto;
+  justify-items: center;
+  min-inline-size: 0;
+  padding-inline: 0.45rem;
+  text-align: center;
+}
+
+.ha-stepper > .ha-step::before,
+.ha-stepper > .ha-step::after {
+  content: none !important;
+  display: none !important;
+}
+
+.ha-svg-defs {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+
+.ha-step-connector {
+  position: absolute;
+  z-index: 0;
+  top: calc(var(--ha-node-size) / 2 - var(--ha-connector-height) / 2);
+  left: calc(50% + var(--ha-node-size) / 2 + var(--ha-connector-gap));
+  inline-size: calc(100% - var(--ha-node-size) - var(--ha-connector-gap) - var(--ha-connector-gap));
+  block-size: var(--ha-connector-height);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ha-step-connector line {
+  stroke: var(--ha-rule-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.ha-step-arrowhead {
+  fill: var(--ha-rule-strong);
+}
+
+.ha-step-node {
+  position: relative;
+  z-index: 2;
+  display: inline-grid;
+  inline-size: var(--ha-node-size);
+  block-size: var(--ha-node-size);
+  place-items: center;
+  border: 1px solid var(--ha-rule-strong);
+  border-radius: 50%;
+  background: var(--ha-surface);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-step-name {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.ha-step-detail {
+  min-inline-size: 0;
+  margin: 0.4rem 0 0;
+  color: var(--ha-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ha-step-state {
+  margin: 0.55rem 0 0;
+  color: var(--ha-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.ha-step[data-state="complete"] .ha-step-node {
+  color: var(--ha-positive);
+  border-color: var(--ha-positive);
+  background: var(--ha-positive-soft);
+}
+
+.ha-step[data-state="active"] .ha-step-node {
+  color: var(--ha-accent);
+  border: 3px solid var(--ha-accent);
+  background: var(--ha-accent-soft);
+}
+
+.ha-step[data-state="active"] .ha-step-name {
+  color: var(--ha-accent);
+}
+
+.ha-step[data-state="pending"] .ha-step-name,
+.ha-step[data-state="pending"] .ha-step-detail,
+.ha-step[data-state="pending"] .ha-step-state {
+  color: var(--ha-muted);
+}
+
+.ha-outcomes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--ha-rule);
+}
+
+.ha-outcome {
+  min-inline-size: 0;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+}
+
+.ha-outcome + .ha-outcome {
+  border-left: 1px solid var(--ha-rule);
+}
+
+.ha-outcome[data-tone="negative"] {
+  background: var(--ha-negative-soft);
+}
+
+.ha-outcome[data-tone="positive"] {
+  background: var(--ha-positive-soft);
+}
+
+.ha-outcome-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.ha-outcome-copy {
+  margin: 0.6rem 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.ha-figure-caption {
+  max-inline-size: 70ch;
+  margin-block-start: 0.9rem;
+  color: var(--ha-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.ha-scroll-cue {
+  margin: 0 0 0.5rem;
+  color: var(--ha-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.ha-scroll-region {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+}
+
+.ha-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@container ha-figure (max-width: 48rem) {
+  .ha-figure-header {
+    grid-template-columns: 1fr;
+  }
+
+  .ha-outcomes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ha-outcome:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .ha-outcome:nth-child(2) {
+    border-left: 0;
+    border-top: 1px solid var(--ha-rule);
+  }
+
+  .ha-outcome:nth-child(3) {
+    border-top: 1px solid var(--ha-rule);
+  }
+}
+
+@container ha-stepper (max-width: 48rem) {
+  .ha-stepper {
+    grid-template-columns: 1fr;
+  }
+
+  .ha-stepper > .ha-step {
+    grid-template-columns: var(--ha-node-size) minmax(7rem, 0.38fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    gap: 0.75rem;
+    align-items: center;
+    justify-items: start;
+    padding: 0.75rem 0;
+    text-align: left;
+  }
+
+  .ha-stepper > .ha-step:not(:first-child) {
+    border-top: 1px solid var(--ha-rule);
+  }
+
+  .ha-stepper .ha-step-connector {
+    display: none;
+  }
+
+  .ha-stepper .ha-step-name,
+  .ha-stepper .ha-step-detail,
+  .ha-stepper .ha-step-state {
+    margin: 0;
+  }
+
+  .ha-stepper .ha-step-state {
+    justify-self: end;
+    text-align: right;
+  }
+}
+
+@container ha-figure (max-width: 34rem) {
+  .ha-outcomes {
+    grid-template-columns: 1fr;
+  }
+
+  .ha-outcome:first-child {
+    grid-column: auto;
+  }
+
+  .ha-outcome + .ha-outcome {
+    border-left: 0;
+    border-top: 1px solid var(--ha-rule);
+  }
+}
+
+@container ha-stepper (max-width: 34rem) {
+  .ha-stepper > .ha-step {
+    grid-template-columns: var(--ha-node-size) minmax(0, 1fr) auto;
+  }
+
+  .ha-stepper .ha-step-detail {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 48rem) {
+  .ha-section-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ha-section-rail,
+  .ha-section-main,
+  .ha-breakout {
+    grid-column: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ha-root *,
+  .ha-root *::before,
+  .ha-root *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .ha-root {
+    --ha-canvas: white !important;
+    --ha-surface: white !important;
+    --ha-ink: #111 !important;
+    --ha-muted: #444 !important;
+    --ha-rule: rgb(0 0 0 / 18%) !important;
+    --ha-rule-strong: rgb(0 0 0 / 36%) !important;
+    --ha-accent: #111 !important;
+    --ha-accent-soft: #f2f2f2 !important;
+    --ha-positive: #111 !important;
+    --ha-positive-soft: #f2f2f2 !important;
+    --ha-negative: #111 !important;
+    --ha-negative-soft: #f2f2f2 !important;
+  }
+
+  .ha-controls,
+  .ha-no-print {
+    display: none !important;
+  }
+
+  .ha-figure-frame {
+    border-color: var(--ha-rule-strong);
+  }
+
+  .ha-stepper {
+    grid-template-columns: repeat(var(--ha-step-count), minmax(0, 1fr));
+  }
+
+  .ha-stepper > .ha-step {
+    display: grid;
+    grid-template-rows: var(--ha-node-size) auto auto auto;
+    grid-template-columns: auto;
+    justify-items: center;
+    padding-inline: 0.25rem;
+    border-top: 0 !important;
+    text-align: center;
+  }
+
+  .ha-stepper .ha-step-connector {
+    display: block;
+  }
+
+  .ha-outcomes,
+  .ha-figure,
+  .ha-stepper-region {
+    break-inside: avoid;
+  }
+}
+  </style>
+  <style id="artifact-theme">
+    .ha-root {
+      --ha-canvas: #f6f6f1;
+      --ha-surface: #ffffff;
+      --ha-ink: #1d2c2a;
+      --ha-muted: #465c56;
+      --ha-accent: #155d4e;
+      --ha-accent-soft: #e5eee8;
+      --rule: #cbd7cd;
+      --code-bg: #172824;
+      --code-ink: #e8f4ed;
+      margin: 0;
+      background: var(--ha-canvas);
+      color: var(--ha-ink);
+      font: 17px/1.82 system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      overflow-wrap: break-word;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: var(--ha-accent); text-underline-offset: .25em; }
+    :focus-visible { outline: 2px solid var(--ha-accent); outline-offset: 4px; }
+    .skip { position: absolute; inset: .75rem auto auto 1rem; padding: .45rem .8rem; background: white; transform: translateY(-200%); }
+    .skip:focus { transform: none; z-index: 2; }
+    h1, h2, h3 { font-weight: 700; line-height: 1.33; text-wrap: balance; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -.035em; margin: 0 0 .55rem; }
+    h1 .title-tail { display: inline-block; }
+    h2 { font-size: clamp(1.48rem, 3vw, 2.04rem); letter-spacing: -.025em; margin: 0 0 .65rem; }
+    h3 { font-size: 1.15rem; margin: 1.5rem 0 .42rem; }
+    p { margin: .45rem 0 1rem; }
+    ul, ol { padding-inline-start: 1.45em; margin: .5rem 0 1rem; }
+    li + li { margin-top: .45em; }
+    .wrap { max-width: 1160px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 48px); }
+    .banner { border-top: 5px solid var(--ha-accent); border-bottom: 1px solid var(--rule); background: #eaf0e8; }
+    .banner .wrap { padding-block: clamp(32px, 5.4vw, 73px) clamp(30px, 4.3vw, 58px); }
+    .banner .lede { margin: 0; max-width: 830px; font-size: clamp(1.02rem, 2vw, 1.23rem); line-height: 1.74; color: #324943; }
+    .layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: clamp(24px, 4.6vw, 64px); align-items: start; padding-block: 34px 68px; }
+    .contents { position: sticky; top: 26px; font-size: .86rem; line-height: 1.45; }
+    .contents p { margin: 0 0 .55rem; font-weight: 700; }
+    .contents ul { padding: 0; margin: 0; list-style: none; }
+    .contents li { margin: 0; }
+    .contents a { display: inline-flex; align-items: center; min-height: 30px; text-decoration: none; }
+    .contents a:hover { text-decoration: underline; }
+    main { min-width: 0; }
+    .chapter { scroll-margin-top: 24px; }
+    .chapter + .chapter { margin-top: 2.85rem; padding-top: 1.7rem; border-top: 1px solid var(--rule); }
+    article > section > :is(p, ul, ol) { max-inline-size: 74ch; }
+    .contrast { margin: 1.15rem 0; padding: .8rem 1rem; border-inline-start: 3px solid var(--ha-accent); background: #e9efe7; }
+    .contrast p { margin: 0; }
+    .source { font-size: .85em; font-weight: 500; white-space: normal; }
+    :not(pre) > code { font: .86em/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; padding: .1em .25em; background: #e6ede7; border-radius: 3px; overflow-wrap: anywhere; }
+    .diagram { margin: 1.15rem 0 1.25rem; container-type: inline-size; }
+    .diagram .ha-figure-frame { padding: .85rem 0 0; }
+    .diagram .ha-figure-header { display: block; margin: 0 0 .6rem; }
+    .diagram .ha-figure-title { font-size: 1.1rem; margin: 0; }
+    .diagram .ha-figure-summary { margin: .22rem 0 0; color: var(--ha-muted); font-size: .9rem; }
+    .diagram .ha-figure-caption { color: var(--ha-muted); margin: .65rem 0 0; font-size: .86rem; line-height: 1.65; }
+    .diagram svg.flow { display: block; width: 100%; height: auto; background: #ecf1eb; border-radius: 7px; }
+    .flow .node { fill: #fbfdf9; stroke: #8fa79b; stroke-width: 1; }
+    .flow .result { fill: #dcebe0; stroke: #769785; }
+    .flow .arrow { stroke: #24604f; fill: none; stroke-width: 1.5; marker-end: url(#flow-head); }
+    .a11y-flow .arrow { marker-end: url(#a11y-head); }
+    .flow .arrow.return { stroke-dasharray: 5 4; }
+    .flow text { fill: #263b35; font-size: 13.3px; }
+    .flow .name { font-size: 16px; font-weight: 700; }
+    .flow .edge { fill: #195646; font-size: 12.5px; }
+    .flow-small { display: none; }
+    .rows { margin: 1rem 0; }
+    .rows > div { display: grid; grid-template-columns: minmax(124px, .33fr) 1fr; gap: 1rem; border-top: 1px solid var(--rule); padding: .75rem 0; }
+    .rows > div:last-child { border-bottom: 1px solid var(--rule); }
+    .rows dt { font-weight: 700; line-height: 1.55; }
+    .rows dd { margin: 0; min-width: 0; }
+    .case { border-top: 1px solid var(--rule); padding: 1rem 0 .9rem; }
+    .case h3 { margin: 0 0 .3rem; }
+    .case p:last-child { margin-bottom: 0; }
+    .code { margin: .8rem 0 1.1rem; border-radius: 7px; background: var(--code-bg); color: var(--code-ink); }
+    .code figcaption { padding: .5rem 1rem; font-size: .82rem; color: #d0e2d8; border-bottom: 1px solid #415c51; }
+    .code pre { max-width: 100%; margin: 0; padding: .85rem 1rem; overflow: auto; font: .82rem/1.62 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
+    .code pre:focus-visible { outline-color: #c5e8d3; outline-offset: -4px; }
+    .code pre code { font: inherit; }
+    .references li { padding-bottom: .25rem; }
+    .references a { display: inline-block; min-height: 24px; }
+    @container (max-width: 692px) {
+      .diagram svg.flow { display: none; }
+      .flow-small { display: block; background: #ecf1eb; padding: .7rem .8rem .7rem 2.05rem; border-radius: 7px; margin: 0; font-size: .92rem; }
+      .flow-note { display: none; }
+    }
+    @media (max-width: 830px) {
+      .layout { display: block; padding-top: 17px; }
+      .contents { position: static; margin-bottom: 1.55rem; padding-bottom: .65rem; border-bottom: 1px solid var(--rule); }
+      .contents ul { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+    }
+    @media (max-width: 520px) {
+      .ha-root { font-size: 16px; }
+      .rows > div { grid-template-columns: 1fr; gap: .25rem; }
+      .chapter + .chapter { margin-top: 2rem; padding-top: 1.3rem; }
+    }
+    @media print {
+      @page { margin: 15mm; }
+      .ha-root { background: white; color: #1d2c2a; font-size: 10.3pt; line-height: 1.57; }
+      .banner { background: none; border-top: 0; }
+      .banner .wrap, .layout { padding: 0; }
+      .banner .wrap { padding-bottom: .75rem; }
+      .banner .lede { font-size: 11pt; }
+      .layout { display: block; padding-top: .8rem; }
+      .contents, .skip { display: none; }
+      h1 { font-size: 26pt; }
+      h2 { font-size: 16pt; }
+      h2, h3 { break-after: avoid; }
+      .chapter + .chapter { margin-top: 1.25rem; padding-top: .7rem; }
+      .diagram, .rows > div { break-inside: avoid; }
+      .code { background: white; color: #1d2c2a; border: 1px solid #bdc8c0; break-inside: avoid; }
+      .code figcaption { color: #344843; border-color: #bdc8c0; }
+      .code pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: .55rem .75rem; font-size: 8.3pt; }
+      .diagram svg.flow { display: none; }
+      .flow-small { display: block; margin: 0; }
+      .flow-note { display: none; }
+    }
+  
+.banner .wrap{padding-block:38px}.kicker{font:600 14px/1.5 ui-monospace,monospace;color:#155d4e;letter-spacing:.08em;margin-bottom:10px}
+h1{font-size:clamp(2rem,5vw,3.45rem)}.code pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.demo{margin:24px 0;background:white;border:1px solid var(--rule);border-radius:10px;overflow:hidden;break-inside:avoid}
+.demo figcaption,.demo footer{padding:13px 20px;font-size:.9em;color:#324943;background:#e5eee8}
+.pair{display:grid;grid-template-columns:1fr 1fr}
+.side{padding:18px 22px}.side+.side{border-left:1px solid var(--rule)}
+.screen{border:1px solid #9fafa8;border-radius:15px;background:#f8faf8;padding:14px;margin:10px 0 15px;font-size:.92em}
+.bar{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:9px;margin-bottom:10px}
+.bar b{font-size:1.12em}.bar span{color:#155d4e;font-weight:600}.screen small{display:block;color:#465c56}
+.rule{font-size:.9em}.rule b{color:#155d4e}.rule .bad{color:#96401f}
+table{width:100%;border-collapse:collapse;font-size:.92em;line-height:1.55;margin:1em 0}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--rule)}thead{background:#e5eee8}tbody tr:nth-last-child(-n+2){color:#155d4e;font-weight:600}
+.references{font-size:.91em}
+@media(max-width:580px){.pair{grid-template-columns:1fr}.side+.side{border-left:none;border-top:1px solid var(--rule)}.side{padding:14px}.banner .wrap{padding-block:24px}th,td{padding:8px 4px;font-size:14px}.demo figcaption,.demo footer{padding:10px 14px}}
+@media print{table,.demo{break-inside:avoid}.banner .wrap{padding:0}.pair{grid-template-columns:1fr 1fr}}
+
+.arch .ha-figure-header{display:block;padding:15px 20px;background:#e5eee8}
+.arch .ha-figure-title{font-size:1.07em;margin:0}
+.arch .map{width:100%;display:block;font:15px system-ui,"PingFang SC",sans-serif;fill:#25453e;text-anchor:middle}
+.map .head{font-size:19px;font-weight:700}.map .light{fill:white}.map .edge{font-size:14px;font-weight:500}
+.arch .ha-stepper-region{padding:16px 10px 20px}
+.arch .ha-step{margin:0}.arch .ha-step-detail{font-size:14px;line-height:1.55}
+.arch figcaption{padding:13px 20px;border-top:1px solid #cbd7cd;color:#36534b;font-size:.9em}
+.arch .compact{display:none}.arch{margin:1.3em 0;break-inside:avoid}
+@container ha-figure (max-width:660px){.arch .map{display:none}.arch .compact{display:block;margin:0;padding:16px 16px 16px 36px;font-size:.94em}}
+@media print{.arch .map{display:block;max-height:315px}.arch .compact{display:none}.arch .ha-stepper-region{padding:8px}.arch .ha-figure-header{padding:8px 14px}.map rect{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body class="ha-root">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="banner">
+    <div class="wrap">
+
+<div class="kicker">移动端自动化　 /　 2026.12.14</div>
+<h1>mobile-harness<br>让 Agent 可靠地操作手机</h1>
+<p class="lede">让 Agent 从首页打开设置，第一次要找齿轮，第十次还要让模型重新猜一遍吗？我用 mobile-harness 把操作路径和验收条件写进同一张业务图。路径经过验证后，程序就能自己找控件、点按、读回结果。后来我发现，最值得花心思的一步，是写清楚怎样才算「到了」。</p>
+</div></header><div class="wrap layout"><nav class="contents" aria-label="文章目录"><p>文章目录</p><ul><li><a href="#design">一次零步误判</a></li><li><a href="#architecture">整体架构与学习过程</a></li><li><a href="#accessibility">工具怎样分工</a></li><li><a href="#rollout">回放实测记录</a></li><li><a href="#practice">第一次运行</a></li><li><a href="#extend">添加新路径</a></li><li><a href="#failures">失败与接管</a></li><li><a href="#assertion">业务验收边界</a></li><li><a href="#references">资料与依据</a></li></ul></nav><main id="main" tabindex="-1"><article><section class="chapter " id="design"><h2>手机还在首页，测试却通过了</h2>
+<p>在 iPhone 上测试应用 A 时，我给了一条很自然的要求，打开设置，看到「设置」就算成功。运行报告里写着 <code>success</code>，但动作数是 <code>0</code>。翻回上一条记录，刚刚验证过的首页和这次的屏幕签名完全相同。</p>
+<p>原因就藏在首页的齿轮里。它本身就带有「设置」这段文字。mobile-harness 每次都会先检查目标是否已经满足，这样在设置页重复发起任务时就不必多点一次。可一旦条件写得太宽，连起点也会被当成终点。</p>
+<figure class="demo"><figcaption><strong>同一个词，能认出哪个页面？</strong>　应用 A 的 iOS 业务图的简化示意</figcaption>
+<div class="pair">
+<div class="side"><strong>起点 · home</strong><div class="screen"><div class="bar"><b>首页</b><span>⚙ 设置</span></div><small>导航文字　首页 / 媒体</small><small>可操作控件　设置</small></div>
+<div class="rule">只找「设置」　<strong class="bad">误通过</strong><br>再找关闭控件　<b>未到达</b></div></div>
+<div class="side"><strong>终点 · settings</strong><div class="screen"><div class="bar"><b>设置</b><span>× 关闭</span></div><small>页面文字　设置</small><small>可操作控件　关闭</small></div>
+<div class="rule">只找「设置」　<b>通过</b><br>再找关闭控件　<b>通过</b></div></div>
+</div><footer>首页点齿轮进入设置，设置页点关闭返回首页。两个方向分别验收。图中只列出中文匹配项，实际规则也接受 Settings、Close、xmark 等名称。</footer></figure>
+<p>这件事给了我一个简单的检查办法。<strong>写完验收条件，先拿起点试一次。</strong>如果起点也能通过，就得找一个更有区分度的信号。如果测的是「齿轮能不能点开设置」，还要确认从首页出发，报告里确实有这次点击。</p></section><section class="chapter" id="architecture"><h2>mobile-harness 的整体架构</h2>
+<p>主 Agent 交给 mobile-harness 一个目标，比如「打开设置」。接下来，谁来选按钮，谁来点，谁来判断结果？这三个职责分开之后，路径熟了就能省去模型决策，同时保留每次操作后的检查。</p>
+<figure class="ha-figure arch" aria-labelledby="archtitle"><div class="ha-figure-frame">
+<header class="ha-figure-header"><h3 class="ha-figure-title" id="archtitle">一次运行中，谁在操作手机？</h3></header>
+<svg class="map" viewBox="0 0 800 474" role="img" aria-labelledby="mt md"><title id="mt">mobile-harness 与各组件的调用关系</title><desc id="md">主 Agent 下达目标并接收结果。mobile-harness 读取业务图，必要时调用 Jev 或 Codex 选择候选，通过 agent-device 读屏和操作手机，再核验新快照并记录结果。</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#407567"/></marker></defs><rect x="258" y="18" width="284" height="68" rx="11" fill="#eff5f0" stroke="#98b4a8"/><text class="head" x="400.0" y="46">主 Agent</text><text class="" x="400.0" y="69">指定设备与目标 · 处理交接</text><rect x="268" y="154" width="264" height="151" rx="11" fill="#155d4e" stroke="#155d4e"/><text class="head light" x="400.0" y="188">mobile-harness</text><text class=" light" x="400.0" y="219">匹配页面，筛选可执行动作</text><text class=" light" x="400.0" y="245">已验证的边直接定位控件</text><text class=" light" x="400.0" y="277">核对新快照，记录验证结果</text><rect x="12" y="153" width="161" height="153" rx="11" fill="#eff5f0" stroke="#98b4a8"/><text class="head" x="92.5" y="186">业务图</text><text class="" x="92.5" y="214">页面识别规则</text><text class="" x="92.5" y="237">动作与验收条件</text><text class="" x="92.5" y="265">＋ 本地验证历史</text><text class="" x="92.5" y="288">按版本分别统计</text><rect x="627" y="153" width="161" height="153" rx="11" fill="#fbf3e6" stroke="#ceb38d"/><text class="head" x="707.5" y="186">Jev</text><text class="" x="707.5" y="211">默认优先选择</text><text class="" x="707.5" y="235">超时或把握不足时</text><text class="" x="707.5" y="264">Codex 接手</text><text class="" x="707.5" y="288">只选候选动作</text><rect x="258" y="374" width="284" height="80" rx="11" fill="#eff5f0" stroke="#98b4a8"/><text class="head" x="400.0" y="404">agent-device</text><text class="" x="400.0" y="432">连接手机 · 执行操作 · 读取快照</text><path d="M337 86V151" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="289" y="124">设备与目标</text><path d="M463 154V89" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="520" y="124">报告或交接</text><path d="M173 204H265" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="220" y="193">读取规则</text><path d="M268 260H176" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="220" y="284">更新记录</text><path d="M532 204H624" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="580" y="193">候选动作</text><path d="M627 260H535" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="580" y="284">返回选择</text><path d="M337 305V371" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="280" y="345">读屏或操作</text><path d="M463 374V308" fill="none" stroke="#407567" stroke-width="1.8" marker-end="url(#tip)"/><text class="edge" x="519" y="345">最新快照</text></svg><ol class="compact"><li><b>主 Agent</b> 指定设备和目标，接收报告或接管请求。</li><li><b>mobile-harness</b> 通过 <b>agent-device</b> 读屏，用<b>业务图</b>识别页面、寻找路径。</li><li>需要选择时先问 <b>Jev</b>，超时或把握不足时转给 <b>Codex</b>。已验证的边可直接执行。</li><li><b>agent-device</b> 在手机上操作并返回新快照。mobile-harness 验收后记录结果，再继续或交接。</li></ol>
+<div class="ha-figure-header"><h3 class="ha-figure-title">多次运行后，哪些步骤可以复用？</h3></div>
+<div class="ha-stepper-region"><svg class="ha-svg-defs" aria-hidden="true" focusable="false"><defs><marker id="workflow-arrowhead" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="ha-step-arrowhead" d="M 0 0 L 8 4 L 0 8 Z"></path></marker></defs></svg>
+<ol class="ha-stepper" role="list" style="--ha-step-count:3"><li class="ha-step" data-state="complete"><span class="ha-step-node">1</span><h4 class="ha-step-name">探索 · 找路</h4><p class="ha-step-detail">模型从当前控件中选择。通过验收且符合学习条件的路径，保存为本地 P 图。</p><svg class="ha-step-connector" aria-hidden="true" focusable="false"><line x1="0" y1="50%" x2="100%" y2="50%" marker-end="url(#workflow-arrowhead)"></line></svg></li><li class="ha-step" data-state="complete"><span class="ha-step-node">2</span><h4 class="ha-step-name">学习 · 逐条验证</h4><p class="ha-step-detail">用 run 再走这条路。普通导航边在三次独立运行中连续验证成功，升级为 V。</p><svg class="ha-step-connector" aria-hidden="true" focusable="false"><line x1="0" y1="50%" x2="100%" y2="50%" marker-end="url(#workflow-arrowhead)"></line></svg></li><li class="ha-step" data-state="complete"><span class="ha-step-node">3</span><h4 class="ha-step-name">回放 · 按图执行</h4><p class="ha-step-detail">replay 只走 V 边。每一步重新找控件、执行、读屏验收，无法继续就交接。</p></li></ol></div><figcaption>已有业务图时，直接从 <code>run</code> 开始。图中的「学习」指在本机保存路径和每条边的验证历史，模型参数保持不变。已验证的边连续两次明确失败，会退回待验证状态。</figcaption></div></figure>
+<p>拿齿轮举例。第一次探索时，Jev 可能选中 <code>gearshape</code>。如果 Jev 超时，mobile-harness 会把候选交给 Codex。无论谁选，真正向手机发送点击的都是 <code>agent-device</code>。点击后，mobile-harness 再查「关闭」和「设置」是否同时出现。</p>
+<p>这里的 Codex 有时也会担任最外层的主 Agent。两种角色的权限不同。主 Agent 可以编写业务图、分析失败和接管任务。作为备用决策器的 Codex 只负责当前这一步的选择，不能自行操作设备或宣布验收通过。</p></section><section class="chapter " id="accessibility"><h2>从读懂一屏，到记住一条路</h2>
+<p>先补一点读屏的基础。手机系统会把控件的名称、角色、状态和层级组织成一棵无障碍树。人看到一个齿轮，Agent 读到的可能是「设置」，也可能只有 <code>gearshape</code>。自绘按钮如果没提供语义，截图里看得见，树里却可能找不到。</p>
+<p><code>agent-device</code> 负责连接 Android、iPhone 或 iOS 模拟器，把这棵树整理成快照，并按当前快照里的引用点击或滚动。切一次页面，引用就可能改变。给按钮补一个唯一、稳定的标识，能让下一次定位容易得多。</p>
+<p><strong>mobile-harness 在这之上维护一张业务图。</strong>你告诉它目标是 <code>settings</code>，它先根据快照认出当前页，再沿图找路。把刚才的例子拆开，图里要写清三件事。</p>
+<dl class="rows"><div><dt>节点 · 在哪儿</dt><dd>首页要同时有齿轮入口和首页、媒体等导航文字。设置页要同时有关闭控件和设置文字。</dd></div>
+<div><dt>边 · 怎么走</dt><dd><code>home-to-settings</code> 描述从首页点哪个按钮。优先用唯一标识，其次用精确标签。每次从新快照里找目标，图里不存屏幕坐标。</dd></div>
+<div><dt>验收 · 到了吗</dt><dd>点击后重新读屏，检查这条边的 <code>expect</code>。多步任务还要继续检查最终目标。即使模型回答 <code>DONE</code>，程序也要独立核实。</dd></div></dl>
+<p>陌生页面仍然适合让 Agent 边看边试。等到第二个人、第二台设备也要复测同一个目标时，这张图就有了用处。大家可以直接检查「设置页」的定义，甚至在跑之前就发现条件写错了。</p></section><section class="chapter " id="rollout"><h2>往返三轮后，下一步由谁决定？</h2>
+<p>我在同一台 iPhone 上连续测试了应用 A，期间没有更换版本。每一行合并了两次独立运行，先从首页打开设置，再从设置返回首页。表里写的是每一步实际做选择的一方。</p>
+<table><thead><tr><th scope="col">往返</th><th scope="col">打开设置</th><th scope="col">返回首页</th><th scope="col">动作后检查</th></tr></thead><tbody><tr><th scope="row">1 · run</th><td>Jev</td><td>Codex</td><td>两次通过</td></tr><tr><th scope="row">2 · run</th><td>Jev</td><td>Codex</td><td>两次通过</td></tr><tr><th scope="row">3 · run</th><td>Jev</td><td>Codex</td><td>两次通过</td></tr><tr><th scope="row">4 · run</th><td>业务图</td><td>业务图</td><td>两次通过</td></tr><tr><th scope="row">5 · replay</th><td>业务图</td><td>业务图</td><td>两次通过</td></tr></tbody></table>
+<p>前三轮，两条边各自积累了三次成功记录。第四轮还在用普通的 <code>run</code>，程序已经能按图执行。第五轮改用只走已验证路径的 <code>replay</code>，同样完成了往返。<strong>后四次点击，Jev 请求和 Codex 启动都是零，四次点击后的检查一次也没省。</strong></p>
+<p>省下的是模型决策。设备连接、读屏和页面切换仍花时间，这四次单程运行各耗时约 16～17 秒。这组记录没有与 Agent 直接操作做速度对照。</p>
+<h3>哪些步骤可以跳过模型？</h3>
+<dl class="rows"><div><dt>P　待验证</dt><dd>模型从当前可执行的候选里选一步。默认先问 Jev，超时、置信度不足或选项无效等情况会转给本机 Codex。两者都选不准就停下。</dd></div>
+<div><dt>V　已验证</dt><dd>程序直接找唯一匹配的控件。普通导航边在三个独立成功运行中连续通过检查后可升级。连续两次明确失败会降回 P。一次运行反复点同一条边只计一次。</dd></div>
+<div><dt>X　交接</dt><dd>图里直接写明停下的原因和接管办法，例如需要人工处理的系统授权。交接步骤和敏感操作不会靠多跑几次自动获得放行。</dd></div></dl>
+<p>验证历史保存在本机，按平台、应用、安装版本和图内容隔离。换了构建或改了图，旧成绩不会直接沿用。读不到构建版本时也不会自动升级。这样，新版本改了入口，回归时就有机会重新核对。</p></section><section class="chapter " id="practice"><h2>用自己的手机跑一趟</h2>
+<p>准备 Node.js 24 或更高版本，在 mobile-harness 仓库根目录执行下面的命令。手机上要先装好允许测试的 App。把设备和签名配置写在本机的 <code>harness.local.json</code>，多设备时用 <code>--udid</code> 或 <code>--serial</code> 指定目标。需要模型选择时，按 README 配置 Jev 密钥或登录本机 Codex。</p>
+<h3>先确认能读到手机上的这一屏</h3>
+<p>以已配对、解锁的 iPhone 为例。开启开发者模式和 UI 自动化，并准备可用的 XCTest 签名。<code>doctor</code> 检查设备、配置和安装版本，接着用 <code>observe</code> 看能否读到首页控件。若卡在启用自动化，先查手机上的授权提示和 Runner 日志。</p><figure class="code"><pre><code>npm ci
+bin/mobile-harness doctor --profile iphone
+bin/mobile-harness observe --profile iphone</code></pre></figure><h3>从首页出发，再回到首页</h3><figure class="code"><pre><code>bin/mobile-harness run --profile iphone --to settings
+bin/mobile-harness run --profile iphone --to home</code></pre></figure><p>打开每次返回的报告，确认目标节点、动作数和点击后的验证结果。两条边分别积累够有效记录后，从首页试一次严格回放。如果只跑了一轮就执行下面的命令，遇到待验证的边会交接。</p><figure class="code"><pre><code>bin/mobile-harness replay --profile iphone --to settings</code></pre></figure><p>Android 同样支持 <code>settings</code> 和 <code>home</code>，把 profile 换成 <code>android</code> 即可。Android 图还包含媒体入口，iOS 图另有从欢迎页进入邮箱输入页的路径。两端可以共用目标名，各自维护识别规则。</p></section><section class="chapter " id="extend"><h2>下一个目标还没有图，怎么办？</h2>
+<p><strong>有源码时，先找入口。</strong>用 <code>graph scan --source</code> 扫描对应的 Swift、Kotlin 或 React Native 页面，找控件标识和跳转线索。用 <code>graph draft</code> 生成候选边，核对登录条件、目标页和不同语言下的标签，再用 <code>graph lint</code> 检查图的格式。静态扫描能找到按钮，点完能否到达仍要上设备验证。</p>
+<p><strong>只有手机时，从可恢复的导航开始。</strong>例如英文界面的 Android 测试包停在设置页，先确认当前页没有 Home，而首页有这个可见标签，再给探索设一个三步上限。</p><figure class="code"><pre><code>bin/mobile-harness explore --profile android \
+  --goal 'Tap Close to return to Home' \
+  --expect Home --max-steps 3</code></pre></figure>
+<p>工具只把验证通过、前后页面有可区分的公共导航标签、全程点击成功且无循环的路径保存成本地 P 图。之后在同版本下用相同目标和预期执行 <code>run</code> 就能复用。含滚动、输入或坐标的探索需要人工复核。</p>
+<p>这也解释了真机上的另一个现象。模型成功点过一次 <code>gearshape</code>，工具却没有自动建图。那次首页缺少可供学习的公共导航标签。手写图可以明确指定齿轮和目标页，避免把一次偶然找对的入口当作稳定路径。</p></section><section class="chapter " id="failures"><h2>失败时，先弄清动作发出去没有</h2><p>用返回的 <code>runId</code> 查报告。先看最终验证了什么，再沿着最后一次动作向前找。</p><figure class="code"><pre><code>bin/mobile-harness report "$RUN_ID"</code></pre></figure>
+<dl class="rows"><div><dt>成功却没点</dt><dd>看 <code>summary.json</code> 的 <code>stepCount</code> 和 <code>evidence.terminal</code>。起点可能已经符合条件，也可能重现了开头的误判。零步运行可能没有逐步记录。</dd></div>
+<div><dt>点了却没到</dt><dd>看 <code>trace.jsonl</code> 的决策来源、动作结果和 <code>verify</code>。只有底层明确说旧引用没有触发点击，工具才会为这条导航边重新观察、重选一次。已经发出的动作要先查结果，尤其是发送或拨号。</dd></div>
+<div><dt>工具停下了</dt><dd>目标不唯一、前台换了应用或遇到授权时，读 <code>handoff.json</code>。确认已交接再接管。处理完重新 <code>observe</code>，再让原目标验收。后台任务暂停时仍占用设备。</dd></div></dl>
+<p>如果让 Codex 在后台跟进，可以用 <code>start</code> 获取运行 ID，再查 <code>status</code> 或 <code>wait</code>。工具也提供 stdio MCP 接口，启动时只接收设备配置名和命名目标。截图默认关闭，目标文字和静态标签可能发给模型，别把验证码、账号或聊天内容写进去。</p></section><section class="chapter " id="assertion"><h2>打开了页面，业务就成功了吗？</h2>
+<p>回到最初的「打开设置」，关闭控件和标题一起出现，已经足够回答导航问题。换成「保存一条记录」，同一套思路还要往前走一步。点击成功只能说明发出了动作，列表里出现新记录可能只是本地预览。要验证持久化，就重新打开应用按唯一标识查回记录。要验证同步，还得核对服务端或另一台设备。</p>
+<p>应用 A 的语音通话业务图给了一个更具体的例子。它要求显式确认，限定手机音频路线、麦克风已授权、起始状态空闲，每次运行最多拨号一次。它结合界面和 App 暴露的 <code>agent_context</code> 检查连接通道就绪、挂断后恢复空闲、开始按钮重新出现。即使这些都通过，也不能据此判断通话音质、对话内容或眼镜播放是否正常。</p>
+<p class="contrast"><strong>给下一条回归路径写图时，先写两句。</strong>手机还停在原地时，哪条检查一定会失败？真正完成后，哪份证据能让另一个人也确认结果？想清楚这两句，再让 mobile-harness 去重复执行。</p></section><section class="chapter references" id="references"><h2>怎样复核这组结果</h2>
+<p>文中用「应用 A」代指测试应用，用「语音通话」代指其中一项业务。表格来自同一台手机、同一测试版本的十份本地运行报告。逐条对照 <code>steps[].decision.decider</code>、<code>steps[].verify</code> 和 <code>evidence.terminal</code>，可以区分谁选了动作、动作是否生效、最终目标是否满足。</p>
+<p>在 mobile-harness 源码中，<code>src/loop.ts</code> 控制执行和交接，<code>src/deciders/router.ts</code> 选择决策器，<code>src/knowledge.ts</code> 记录路径及验证历史，<code>src/verify.ts</code> 核对结果。</p></section></article></main></div></body></html>
