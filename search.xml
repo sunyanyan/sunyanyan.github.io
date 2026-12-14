@@ -639,7 +639,7 @@
     <title>(译)React是如何区分Class和Function？</title>
     <url>/essay/(%E8%AF%91)how-does-react-tell-a-class-from-a-function/</url>
     <content><![CDATA[<blockquote>
-<p>原文地址: <a href="https://overreacted.io/how-does-react-tell-a-class-from-a-function/">how-does-react-tell-a-class-from-a-function</a><br>本文地址： <a href="https://developerdoc.com/essay/(译)how-does-react-tell-a-class-from-a-function/">React是如何区分Class和Function？</a><br>边看边翻译 花了2h+… 如果你觉得读起来还算通顺不费事 那也算我为大家做了一点小贡献吧</p>
+<p>原文地址: <a href="https://overreacted.io/how-does-react-tell-a-class-from-a-function/">how-does-react-tell-a-class-from-a-function</a><br>本文地址： <a href="https://sunyanyan.github.io/essay/(译)how-does-react-tell-a-class-from-a-function/">React是如何区分Class和Function？</a><br>边看边翻译 花了2h+… 如果你觉得读起来还算通顺不费事 那也算我为大家做了一点小贡献吧</p>
 </blockquote>
 <span id="more"></span>
 <h2 id="React调用两者的不同之处"><a href="#React调用两者的不同之处" class="headerlink" title="React调用两者的不同之处"></a>React调用两者的不同之处</h2><p>一起来看下这个 function 类型的 <code>Greeting</code>组件：</p>
